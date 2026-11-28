@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<lint>
+    <!--
+        minSdk 降至 24 后的 NewApi 处理:
+        - java.nio.file / java.time / java.util.Base64 等已由 core library desugaring (desugar_jdk_libs 2.1.5) 提供实现;
+        - java.lang.Process / ProcessBuilder 的 API 26 方法属于本地 PRoot 工作区功能, 该功能在本版本已下线。
+        这些调用保留在代码中, 但不作为错误阻断构建, 仅保留为警告。
+    -->
+    <issue id="NewApi" severity="warning" />
+</lint>

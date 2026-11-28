@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<lint>
+    <!--
+        minSdk 降至 24 后, java.nio.file 等调用由 core library desugaring (desugar_jdk_libs 2.1.5) 提供实现。
+        这类 NewApi 报警不阻断构建, 仅保留为警告。
+    -->
+    <issue id="NewApi" severity="warning" />
+</lint>

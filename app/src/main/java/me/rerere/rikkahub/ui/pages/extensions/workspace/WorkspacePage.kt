@@ -14,7 +14,6 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LargeFlexibleTopAppBar
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
@@ -46,7 +45,6 @@ import androidx.compose.ui.res.stringResource
 import me.rerere.rikkahub.R
 import me.rerere.rikkahub.ui.components.ai.ExtensionEmptyState
 import me.rerere.rikkahub.ui.components.nav.BackButton
-import me.rerere.rikkahub.ui.components.ui.CardGroup
 import me.rerere.rikkahub.ui.components.ui.CardGroupIcon
 import me.rerere.rikkahub.ui.components.ui.ItemAction
 import me.rerere.rikkahub.ui.components.ui.ItemActionMenu
@@ -61,8 +59,6 @@ fun WorkspacePage(vm: WorkspaceVM = koinViewModel()) {
     val navController = LocalNavController.current
     val workspaces by vm.workspaces.collectAsStateWithLifecycle()
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
-    var showTypeSheet by rememberSaveable { mutableStateOf(false) }
-    var showAddDialog by rememberSaveable { mutableStateOf(false) }
     var editTarget by remember { mutableStateOf<WorkspaceEntity?>(null) }
     var deleteTarget by remember { mutableStateOf<WorkspaceEntity?>(null) }
 
@@ -76,7 +72,7 @@ fun WorkspacePage(vm: WorkspaceVM = koinViewModel()) {
             )
         },
         floatingActionButton = {
-            FloatingActionButton(onClick = { showTypeSheet = true }) {
+            FloatingActionButton(onClick = { navController.navigate(Screen.WorkspaceSshEditor()) }) {
                 Icon(HugeIcons.Add01, contentDescription = null)
             }
         },
@@ -88,6 +84,21 @@ fun WorkspacePage(vm: WorkspaceVM = koinViewModel()) {
             contentPadding = innerPadding + PaddingValues(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
+            item {
+                Surface(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(20.dp),
+                    color = MaterialTheme.colorScheme.secondaryContainer,
+                ) {
+                    Text(
+                        text = stringResource(R.string.workspace_page_proot_removed_notice),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSecondaryContainer,
+                        modifier = Modifier.padding(16.dp),
+                    )
+                }
+            }
+
             if (workspaces.isEmpty()) {
                 item {
                     ExtensionEmptyState(
@@ -107,49 +118,6 @@ fun WorkspacePage(vm: WorkspaceVM = koinViewModel()) {
                 )
             }
         }
-    }
-
-    if (showTypeSheet) {
-        ModalBottomSheet(onDismissRequest = { showTypeSheet = false }) {
-            CardGroup(
-                modifier = Modifier
-                    .padding(horizontal = 16.dp)
-                    .padding(bottom = 24.dp),
-                title = { Text(stringResource(R.string.workspace_page_create)) },
-            ) {
-                item(
-                    onClick = {
-                        showTypeSheet = false
-                        showAddDialog = true
-                    },
-                    leadingContent = { CardGroupIcon(HugeIcons.FolderCode) },
-                    supportingContent = { Text(stringResource(R.string.workspace_page_type_local_desc)) },
-                    headlineContent = { Text(stringResource(R.string.workspace_page_type_local)) },
-                )
-                item(
-                    onClick = {
-                        showTypeSheet = false
-                        navController.navigate(Screen.WorkspaceSshEditor())
-                    },
-                    leadingContent = { CardGroupIcon(HugeIcons.CloudServer) },
-                    supportingContent = { Text(stringResource(R.string.workspace_page_type_ssh_desc)) },
-                    headlineContent = { Text(stringResource(R.string.workspace_page_type_ssh)) },
-                )
-            }
-        }
-    }
-
-    if (showAddDialog) {
-        EditWorkspaceDialog(
-            title = stringResource(R.string.workspace_page_create),
-            initialName = "",
-            existingNames = workspaces.map { it.name.trim() }.toSet(),
-            onDismiss = { showAddDialog = false },
-            onConfirm = { name ->
-                vm.create(name)
-                showAddDialog = false
-            },
-        )
     }
 
     editTarget?.let { workspace ->
