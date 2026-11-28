@@ -6,6 +6,7 @@ import android.system.Os;
 import android.system.OsConstants;
 import android.util.Log;
 
+import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.FileOutputStream;
@@ -13,7 +14,6 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -139,8 +139,14 @@ public final class LocalPtyTransport implements TerminalTransport {
             if (entry.isEmpty() || !Character.isDigit(entry.charAt(0))) continue;
             String stat;
             try {
-                byte[] bytes = Files.readAllBytes(new File("/proc/" + entry + "/stat").toPath());
-                stat = new String(bytes, StandardCharsets.UTF_8);
+                // File#toPath 需要 API 26，minSdk 24 下用流读取
+                ByteArrayOutputStream buffer = new ByteArrayOutputStream();
+                try (InputStream in = new FileInputStream("/proc/" + entry + "/stat")) {
+                    byte[] chunk = new byte[4096];
+                    int read;
+                    while ((read = in.read(chunk)) != -1) buffer.write(chunk, 0, read);
+                }
+                stat = new String(buffer.toByteArray(), StandardCharsets.UTF_8);
             } catch (IOException | SecurityException e) {
                 // Exited meanwhile, or not ours to see.
                 continue;
