@@ -75,7 +75,14 @@ android {
 
     buildTypes {
         release {
-            signingConfig = signingConfigs.getByName("release")
+            // 有正式签名 (local.properties) 时用正式签名; CI 等没有签名配置的环境回退到 debug 签名,
+            // 保证产出的 release APK 仍然是可安装的 (使用调试签名)
+            val releaseSigning = signingConfigs.getByName("release")
+            signingConfig = if (releaseSigning.storeFile != null) {
+                releaseSigning
+            } else {
+                signingConfigs.getByName("debug")
+            }
             optimization {
                 enable = true
             }

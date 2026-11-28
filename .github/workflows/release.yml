@@ -1,0 +1,93 @@
+name: Release (arm64-v8a)
+
+# 打含 v 的标签时 (如 v1.0.0) 构建 arm64-v8a 的 release APK; 也支持在 Actions 页手动触发
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up JDK
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'jetbrains'
+          java-version: '21'
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Set up pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 11
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+          cache-dependency-path: web-ui/pnpm-lock.yaml
+
+      - name: Install web-ui dependencies
+        working-directory: web-ui
+        run: pnpm install --frozen-lockfile
+
+      - name: Gradle cache
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: ${{ runner.os }}-gradle-${{ hashFiles('**/*.gradle*', '**/gradle-wrapper.properties') }}
+
+      # 构建验证不需要真实 Firebase 配置，放一个能通过 google-services 插件校验的占位文件
+      - name: Prepare dummy google-services.json
+        run: |
+          cat > app/google-services.json <<'EOF'
+          {
+            "project_info": {
+              "project_number": "123456789012",
+              "project_id": "rikkahub-ci",
+              "storage_bucket": "rikkahub-ci.appspot.com"
+            },
+            "client": [
+              {
+                "client_info": {
+                  "mobilesdk_app_id": "1:123456789012:android:abcdef1234567890abcdef1234567890",
+                  "android_client_info": { "package_name": "me.rerere.rikkahub" }
+                },
+                "oauth_client": [],
+                "api_key": [ { "current_key": "AIzaSyA123456789012345678901234567890" } ],
+                "services": { "appinvite_service": { "other_platform_oauth_client": [] } }
+              },
+              {
+                "client_info": {
+                  "mobilesdk_app_id": "1:123456789012:android:fedcba0987654321fedcba0987654321",
+                  "android_client_info": { "package_name": "me.rerere.rikkahub.debug" }
+                },
+                "oauth_client": [],
+                "api_key": [ { "current_key": "AIzaSyA123456789012345678901234567890" } ],
+                "services": { "appinvite_service": { "other_platform_oauth_client": [] } }
+              }
+            ],
+            "configuration_version": "1"
+          }
+          EOF
+
+      # release 渠道经 R8 混淆与资源裁剪, 体积接近原版; 未配置正式签名时回退 debug 签名 (见 app/build.gradle.kts)
+      - name: Build arm64-v8a release APK
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleGithubRelease --stacktrace
+
+      - name: Upload arm64-v8a release APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: github-release-arm64-v8a
+          path: app/build/outputs/apk/github/release/*arm64-v8a*.apk
+          if-no-files-found: warn
