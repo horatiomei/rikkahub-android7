@@ -5,6 +5,7 @@ import kotlinx.serialization.json.Json
 import java.io.File
 import java.io.FileOutputStream
 import java.nio.file.Files
+import java.nio.file.Paths
 import java.nio.file.StandardCopyOption.ATOMIC_MOVE
 import java.nio.file.StandardCopyOption.REPLACE_EXISTING
 import java.util.UUID
@@ -23,7 +24,7 @@ internal class PendingRestore(
     fun createStagingDirectory(): File {
         check(!pending.exists()) { "A backup restore is already pending. Restart the app first." }
         check(root.isDirectory || root.mkdirs()) { "Cannot create backup staging directory" }
-        return Files.createTempDirectory(root.toPath(), "preparing-").toFile()
+        return Files.createTempDirectory(Paths.get(root.absolutePath), "preparing-").toFile()
     }
 
     fun publish(staging: File) {
@@ -159,7 +160,7 @@ internal class PendingRestore(
         private fun move(source: File, target: File) {
             val parent = requireNotNull(target.parentFile)
             check(parent.isDirectory || parent.mkdirs()) { "Cannot create restore directory" }
-            Files.move(source.toPath(), target.toPath(), ATOMIC_MOVE, REPLACE_EXISTING)
+            Files.move(Paths.get(source.absolutePath), Paths.get(target.absolutePath), ATOMIC_MOVE, REPLACE_EXISTING)
         }
     }
 }
