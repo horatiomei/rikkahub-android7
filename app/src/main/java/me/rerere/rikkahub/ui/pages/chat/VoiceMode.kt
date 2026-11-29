@@ -4,6 +4,7 @@ import android.content.Context
 import android.media.AudioAttributes
 import android.media.AudioFocusRequest
 import android.media.AudioManager
+import android.os.Build
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
@@ -139,17 +140,34 @@ private fun createVoiceAsr(context: Context, client: OkHttpClient, provider: ASR
         else -> error(context.getString(R.string.chat_page_voice_no_endpointing))
     }
     val audioManager = context.getSystemService(Context.AUDIO_SERVICE) as AudioManager
-    val focus = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_EXCLUSIVE)
-        .setAudioAttributes(
-            AudioAttributes.Builder()
-                .setUsage(AudioAttributes.USAGE_VOICE_COMMUNICATION)
-                .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
-                .build()
-        )
-        .build()
+    // AudioFocusRequest 是 API 26 的框架类, API 24/25 上不可用, 需回退到旧版重载
+    val focus = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+        AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_EXCLUSIVE)
+            .setAudioAttributes(
+                AudioAttributes.Builder()
+                    .setUsage(AudioAttributes.USAGE_VOICE_COMMUNICATION)
+                    .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
+                    .build()
+            )
+            .build()
+    } else {
+        null
+    }
+    val legacyFocusListener = AudioManager.OnAudioFocusChangeListener { }
     return object : ASRController by delegate {
         override fun start(onTranscriptChange: (String) -> Unit) {
-            check(audioManager.requestAudioFocus(focus) == AudioManager.AUDIOFOCUS_REQUEST_GRANTED) {
+            val granted = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                audioManager.requestAudioFocus(requireNotNull(focus)) ==
+                    AudioManager.AUDIOFOCUS_REQUEST_GRANTED
+            } else {
+                @Suppress("DEPRECATION")
+                audioManager.requestAudioFocus(
+                    legacyFocusListener,
+                    AudioManager.STREAM_VOICE_CALL,
+                    AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_EXCLUSIVE
+                ) == AudioManager.AUDIOFOCUS_REQUEST_GRANTED
+            }
+            check(granted) {
                 "Unable to acquire audio focus for the microphone. Try again later."
             }
             delegate.start(onTranscriptChange)
@@ -159,7 +177,12 @@ private fun createVoiceAsr(context: Context, client: OkHttpClient, provider: ASR
             try {
                 delegate.dispose()
             } finally {
-                audioManager.abandonAudioFocusRequest(focus)
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                    audioManager.abandonAudioFocusRequest(requireNotNull(focus))
+                } else {
+                    @Suppress("DEPRECATION")
+                    audioManager.abandonAudioFocus(legacyFocusListener)
+                }
             }
         }
     }

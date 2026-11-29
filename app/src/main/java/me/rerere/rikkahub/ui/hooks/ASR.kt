@@ -4,6 +4,8 @@ import android.content.Context
 import android.media.AudioAttributes
 import android.media.AudioFocusRequest
 import android.media.AudioManager
+import android.os.Build
+import androidx.annotation.RequiresApi
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
@@ -66,15 +68,47 @@ private class CustomAsrStateImpl(
     private val idleState = MutableStateFlow(ASRState())
 
     private val audioManager = context.getSystemService(Context.AUDIO_SERVICE) as AudioManager
-    private val audioFocusRequest = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_EXCLUSIVE)
-        .setAudioAttributes(
-            AudioAttributes.Builder()
-                .setUsage(AudioAttributes.USAGE_VOICE_COMMUNICATION)
-                .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
-                .build()
-        )
-        .setAcceptsDelayedFocusGain(false)
-        .build()
+
+    // AudioFocusRequest 是 API 26 引入的框架类, 在 API 24/25 上不能触碰, 否则会 NoClassDefFoundError。
+    // 这里按版本惰性创建: 低于 O 时保持 null, 改用旧版 requestAudioFocus 重载。
+    private val audioFocusRequest: AudioFocusRequest? =
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) createAudioFocusRequest() else null
+    private val legacyAudioFocusListener = AudioManager.OnAudioFocusChangeListener { }
+
+    @RequiresApi(Build.VERSION_CODES.O)
+    private fun createAudioFocusRequest(): AudioFocusRequest =
+        AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_EXCLUSIVE)
+            .setAudioAttributes(
+                AudioAttributes.Builder()
+                    .setUsage(AudioAttributes.USAGE_VOICE_COMMUNICATION)
+                    .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
+                    .build()
+            )
+            .setAcceptsDelayedFocusGain(false)
+            .build()
+
+    private fun requestAudioFocus(): Boolean {
+        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            audioManager.requestAudioFocus(requireNotNull(audioFocusRequest)) ==
+                AudioManager.AUDIOFOCUS_REQUEST_GRANTED
+        } else {
+            @Suppress("DEPRECATION")
+            audioManager.requestAudioFocus(
+                legacyAudioFocusListener,
+                AudioManager.STREAM_VOICE_CALL,
+                AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_EXCLUSIVE
+            ) == AudioManager.AUDIOFOCUS_REQUEST_GRANTED
+        }
+    }
+
+    private fun abandonAudioFocus() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            audioManager.abandonAudioFocusRequest(requireNotNull(audioFocusRequest))
+        } else {
+            @Suppress("DEPRECATION")
+            audioManager.abandonAudioFocus(legacyAudioFocusListener)
+        }
+    }
 
     override val state: StateFlow<ASRState>
         get() = controller?.state ?: idleState
@@ -88,21 +122,20 @@ private class CustomAsrStateImpl(
     }
 
     override fun start(onTranscriptChange: (String) -> Unit) {
-        val result = audioManager.requestAudioFocus(audioFocusRequest)
-        if (result == AudioManager.AUDIOFOCUS_REQUEST_GRANTED) {
+        if (requestAudioFocus()) {
             controller?.start(onTranscriptChange)
         }
     }
 
     override fun stop() {
         controller?.stop()
-        audioManager.abandonAudioFocusRequest(audioFocusRequest)
+        abandonAudioFocus()
     }
 
     override fun cleanup() {
         controller?.dispose()
         controller = null
-        audioManager.abandonAudioFocusRequest(audioFocusRequest)
+        abandonAudioFocus()
     }
 
     private fun createController(provider: ASRProviderSetting): ASRController? {

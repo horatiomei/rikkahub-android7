@@ -3,6 +3,7 @@ package me.rerere.rikkahub.ui.components.ui
 import android.graphics.Rect
 import android.graphics.drawable.AdaptiveIconDrawable
 import android.graphics.drawable.Drawable
+import android.os.Build
 import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.toPath
 import androidx.compose.runtime.Composable
@@ -31,7 +32,12 @@ fun rememberAppLogoLayers(): List<Drawable> {
     val context = LocalContext.current
     return remember(context) {
         val icon = ContextCompat.getDrawable(context, R.mipmap.ic_launcher)
-        if (icon is AdaptiveIconDrawable) listOfNotNull(icon.background, icon.foreground) else listOfNotNull(icon)
+        // AdaptiveIconDrawable 是 API 26 类, 低版本上做 instanceof 会 NoClassDefFoundError
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && icon is AdaptiveIconDrawable) {
+            listOfNotNull(icon.background, icon.foreground)
+        } else {
+            listOfNotNull(icon)
+        }
     }
 }
 
