@@ -27,7 +27,7 @@ class AndroidLibraryConventionPlugin : Plugin<Project> {
             }
         }
 
-        dependencies.add("coreLibraryDesugaring", "com.android.tools:desugar_jdk_libs:2.1.5")
+        dependencies.add("coreLibraryDesugaring", "com.android.tools:desugar_jdk_libs_nio:2.1.5")
 
         tasks.withType<KotlinCompile>().configureEach {
             compilerOptions.jvmTarget.set(JvmTarget.JVM_17)

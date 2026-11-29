@@ -201,7 +201,8 @@ configurations.matching { it.name.endsWith("UnitTestRuntimeClasspath") }.configu
 
 dependencies {
     // minSdk 24 缺少 java.time / java.util.Base64 / java.nio.file，由 desugaring 提供实现
-    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.5")
+    // 注意: desugar_jdk_libs 默认 artifact 不含 java.nio.file, 必须用 _nio 变体
+    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs_nio:2.1.5")
     implementation(libs.quickjs)
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.lifecycle.runtime.ktx)
