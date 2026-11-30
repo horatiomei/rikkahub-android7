@@ -117,8 +117,11 @@ class ConversationSession(
         return writeMutex.withLock {
             val latest = state.value
             if (latest === lastWritten) return@withLock latest
-            // 还没内容的新会话不落库，也不能提前固定配置：会话开始前聊天页的修改要写回助手
-            if (!existsInDatabase && latest.title.isBlank() && latest.messageNodes.isEmpty()) {
+            // 还没内容的新会话不落库，也不能提前固定配置：会话开始前聊天页的修改要写回助手。
+            // 例外: 设置了工作目录(workspaceCwd)时也要落库, 否则新会话里选的 cwd 只存在内存里, 切走就丢。
+            if (!existsInDatabase && latest.title.isBlank() && latest.messageNodes.isEmpty() &&
+                latest.workspaceCwd.isNullOrBlank()
+            ) {
                 return@withLock latest
             }
             val current = update(store.prepareWrite())

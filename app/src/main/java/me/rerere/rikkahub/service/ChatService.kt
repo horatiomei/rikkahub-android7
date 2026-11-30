@@ -1272,6 +1272,9 @@ class ChatService(
                 transform = { it.copy(workspaceCwd = workspaceCwd) },
                 persist = conversationRepo::updateConversationConfig,
             )
+            // 已落库的会话按列更新已生效; 新会话还没落库, 上面的 UPDATE 命中 0 行,
+            // 这里 flush 一次性写入(含 workspaceCwd), 保证切换对话后 cwd 不丢。
+            session.flush()
         }
     }
 
