@@ -47,6 +47,7 @@ import me.rerere.hugeicons.stroke.Earth
 import me.rerere.hugeicons.stroke.File02
 import me.rerere.hugeicons.stroke.Github
 import me.rerere.hugeicons.stroke.SmartPhone01
+import me.rerere.hugeicons.stroke.WavingHand01
 import me.rerere.rikkahub.BuildConfig
 import me.rerere.rikkahub.R
 import me.rerere.rikkahub.Screen
@@ -88,6 +89,15 @@ fun SettingAboutPage() {
         )
     }
     val logoLayers = rememberAppLogoLayers()
+    // 版本显示: 原版本号 + -api24 后缀 + 构建序号 (与产物名 rikkahub-api24-v<序号>.apk 对应)
+    val versionLabel = remember {
+        buildString {
+            append(BuildConfig.VERSION_NAME)
+            append("-api24")
+            val run = BuildConfig.BUILD_RUN_NUMBER
+            if (run.isNotBlank() && run != "0") append(" (v$run)")
+        }
+    }
     // 表情从 logo 中心喷出，坐标要换算到 EmojiBurstHost 里
     var hostCoordinates by remember { mutableStateOf<LayoutCoordinates?>(null) }
     var logoCoordinates by remember { mutableStateOf<LayoutCoordinates?>(null) }
@@ -185,7 +195,7 @@ fun SettingAboutPage() {
                             ),
                             leadingContent = { CardGroupIcon(HugeIcons.Code, containerColor = containerColor, contentColor = contentColor) },
                             supportingContent = {
-                                Text("${BuildConfig.VERSION_NAME} / ${BuildConfig.VERSION_CODE}")
+                                Text("$versionLabel / ${BuildConfig.VERSION_CODE}")
                             },
                             headlineContent = { Text(stringResource(R.string.about_page_version)) },
                         )
@@ -210,16 +220,23 @@ fun SettingAboutPage() {
                             headlineContent = { Text(stringResource(R.string.about_page_website)) },
                         )
                         item(
-                            onClick = { context.openUrl("https://github.com/rikkahub/rikkahub") },
+                            onClick = { context.openUrl("https://github.com/horatiomei/rikkahub-android7") },
                             leadingContent = { CardGroupIcon(HugeIcons.Github, containerColor = containerColor, contentColor = contentColor) },
-                            supportingContent = { Text("https://github.com/rikkahub/rikkahub") },
+                            supportingContent = { Text("https://github.com/horatiomei/rikkahub-android7") },
                             headlineContent = { Text(stringResource(R.string.about_page_github)) },
                         )
                         item(
-                            onClick = { context.openUrl("https://github.com/rikkahub/rikkahub/blob/master/LICENSE") },
+                            onClick = { context.openUrl("https://github.com/horatiomei/rikkahub-android7/blob/master/LICENSE") },
                             leadingContent = { CardGroupIcon(HugeIcons.File02, containerColor = containerColor, contentColor = contentColor) },
-                            supportingContent = { Text("https://github.com/rikkahub/rikkahub/blob/master/LICENSE") },
+                            supportingContent = { Text("https://github.com/horatiomei/rikkahub-android7/blob/master/LICENSE") },
                             headlineContent = { Text(stringResource(R.string.about_page_license)) },
+                        )
+                        // 致谢原项目: 本项目基于 RikkaHub 改造
+                        item(
+                            onClick = { context.openUrl("https://github.com/rikkahub/rikkahub") },
+                            leadingContent = { CardGroupIcon(HugeIcons.WavingHand01, containerColor = containerColor, contentColor = contentColor) },
+                            supportingContent = { Text("RikkaHub · AGPL-3.0 · github.com/rikkahub/rikkahub") },
+                            headlineContent = { Text(stringResource(R.string.about_page_credits)) },
                         )
                     }
                 }

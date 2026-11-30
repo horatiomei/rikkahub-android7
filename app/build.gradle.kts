@@ -14,6 +14,12 @@ plugins {
     alias(libs.plugins.baselineprofile)
 }
 
+// 构建序号: 与发布产物名 rikkahub-api24-v<序号>.apk 对应, 在关于页显示成 (v<序号>)
+// 优先取显式 Gradle 属性 -PbuildRunNumber, 其次取 GitHub Actions 默认环境变量, 本地构建为 0
+val buildRunNumber: String = (project.findProperty("buildRunNumber") as String?)
+    ?: System.getenv("GITHUB_RUN_NUMBER")
+    ?: "0"
+
 android {
     namespace = "me.rerere.rikkahub"
     compileSdk {
@@ -88,11 +94,13 @@ android {
             }
             buildConfigField("String", "VERSION_NAME", "\"${android.defaultConfig.versionName}\"")
             buildConfigField("String", "VERSION_CODE", "\"${android.defaultConfig.versionCode}\"")
+            buildConfigField("String", "BUILD_RUN_NUMBER", "\"$buildRunNumber\"")
         }
         debug {
             applicationIdSuffix = ".debug"
             buildConfigField("String", "VERSION_NAME", "\"${android.defaultConfig.versionName}\"")
             buildConfigField("String", "VERSION_CODE", "\"${android.defaultConfig.versionCode}\"")
+            buildConfigField("String", "BUILD_RUN_NUMBER", "\"$buildRunNumber\"")
         }
     }
     // 按分发渠道区分：github 是 GitHub Release / 每日构建的 APK，play 是上架 Google Play 的 AAB
@@ -125,7 +133,7 @@ android {
     androidResources {
         generateLocaleConfig = true
         // 只保留 app 自己翻译过的语言，依赖库（AndroidX、GMS 等）带的其他语言资源不打包
-        localeFilters += listOf("en", "ar", "de", "ja", "ko", "ko-rKR", "ru", "zh", "zh-rTW")
+        localeFilters += listOf("en", "zh")
     }
     packaging {
         jniLibs {

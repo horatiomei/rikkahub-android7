@@ -83,7 +83,7 @@ jobs:
       - name: Build arm64-v8a release APK
         run: |
           chmod +x gradlew
-          ./gradlew assembleGithubRelease --stacktrace
+          ./gradlew assembleGithubRelease -PbuildRunNumber=${{ github.run_number }} --stacktrace
 
       # 产物重命名为 rikkahub-api24-v<CI 运行序号>.apk
       - name: Rename APK

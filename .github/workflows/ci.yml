@@ -80,7 +80,7 @@ jobs:
       - name: Build GitHub debug APK
         run: |
           chmod +x gradlew
-          ./gradlew assembleGithubDebug --stacktrace
+          ./gradlew assembleGithubDebug -PbuildRunNumber=${{ github.run_number }} --stacktrace
 
       - name: Upload APK
         if: success()
