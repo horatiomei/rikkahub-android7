@@ -268,8 +268,19 @@ internal fun FilesPicker(
                                     Icon(HugeIcons.ArrowRight01, contentDescription = null)
                                 },
                             ) {
+                                // 对话上的 cwd 可能是相对工作区根的路径(新)或绝对路径(旧数据), 统一拼成绝对路径展示
+                                val cwdText = run {
+                                    val root = boundWorkspace?.workspaceDir().orEmpty()
+                                    val cwd = conversation.workspaceCwd
+                                    when {
+                                        cwd.isNullOrBlank() -> root
+                                        cwd.startsWith("/") -> cwd
+                                        root.isBlank() -> cwd
+                                        else -> "${root.trimEnd('/')}/$cwd"
+                                    }
+                                }
                                 Text(
-                                    text = conversation.workspaceCwd ?: boundWorkspace?.workspaceDir().orEmpty(),
+                                    text = cwdText,
                                     // 路径的末尾更有辨识度，放不下时省略开头
                                     maxLines = 1,
                                     overflow = TextOverflow.StartEllipsis,

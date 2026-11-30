@@ -176,7 +176,9 @@ fun WorkspaceCwdPickerSheet(
                     }
                 }
                 FilledTonalButton(onClick = {
-                    onSelectCwd(toAbsolutePath(workspaceDir, browsePath))
+                    // 对话级 cwd 以"相对工作区根"的路径保存; 工作区的远程目录本身是根, 不随之改变,
+                    // 这样同一工作区下的不同对话可以各自使用不同的子目录。
+                    onSelectCwd(browsePath.ifBlank { null })
                     onDismiss()
                 }) {
                     Text(stringResource(R.string.workspace_cwd_set))
