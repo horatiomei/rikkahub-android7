@@ -59,8 +59,11 @@ import me.rerere.rikkahub.ui.components.ui.logoMorphShape
 import me.rerere.rikkahub.ui.components.ui.rememberAppLogoLayers
 import me.rerere.rikkahub.ui.context.LocalNavController
 import me.rerere.rikkahub.ui.theme.CustomColors
+import me.rerere.rikkahub.ui.components.ui.UpdateCard
 import me.rerere.rikkahub.utils.SoundEffectPlayer
+import me.rerere.rikkahub.utils.UpdateChecker
 import me.rerere.rikkahub.utils.openUrl
+import org.koin.compose.koinInject
 import me.rerere.rikkahub.utils.plus
 import me.rerere.ui.easteregg.EmojiBurstHost
 
@@ -71,6 +74,7 @@ fun SettingAboutPage() {
     val navController = LocalNavController.current
     val soundOptions = remember { listOf(R.raw.bingbingbing, R.raw.gangguan) }
     val soundEffectPlayer = remember(context) { SoundEffectPlayer(context) }
+    val updateChecker: UpdateChecker = koinInject()
     DisposableEffect(soundEffectPlayer) {
         soundEffectPlayer.preload(*soundOptions.toIntArray())
         onDispose {
@@ -182,6 +186,11 @@ fun SettingAboutPage() {
                             ),
                         )
                     }
+                }
+
+                // 新版本提示只保留在关于页
+                item {
+                    UpdateCard(updateChecker)
                 }
 
                 item {
