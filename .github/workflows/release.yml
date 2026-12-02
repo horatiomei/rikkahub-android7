@@ -45,6 +45,29 @@ jobs:
             ~/.gradle/wrapper
           key: ${{ runner.os }}-gradle-${{ hashFiles('**/*.gradle*', '**/gradle-wrapper.properties') }}
 
+      # 固定签名: 配置了 RELEASE_KEYSTORE_BASE64 等 secrets 时写入 local.properties,
+      # 走 app/build.gradle.kts 里已有的签名配置; 没配置则跳过, 回退 debug 签名
+      - name: Prepare fixed release keystore
+        env:
+          RELEASE_KEYSTORE_BASE64: ${{ secrets.RELEASE_KEYSTORE_BASE64 }}
+          RELEASE_KEYSTORE_PASSWORD: ${{ secrets.RELEASE_KEYSTORE_PASSWORD }}
+          RELEASE_KEY_ALIAS: ${{ secrets.RELEASE_KEY_ALIAS }}
+          RELEASE_KEY_PASSWORD: ${{ secrets.RELEASE_KEY_PASSWORD }}
+        run: |
+          set -e
+          if [ -z "$RELEASE_KEYSTORE_BASE64" ]; then
+            echo "未配置固定签名 secrets, 本次回退 debug 签名"
+            exit 0
+          fi
+          echo "$RELEASE_KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/release.keystore"
+          cat > local.properties <<EOF
+          storeFile=$RUNNER_TEMP/release.keystore
+          storePassword=$RELEASE_KEYSTORE_PASSWORD
+          keyAlias=$RELEASE_KEY_ALIAS
+          keyPassword=$RELEASE_KEY_PASSWORD
+          EOF
+          echo "已配置固定签名 keystore (alias=$RELEASE_KEY_ALIAS)"
+
       # 构建验证不需要真实 Firebase 配置，放一个能通过 google-services 插件校验的占位文件
       - name: Prepare dummy google-services.json
         run: |
