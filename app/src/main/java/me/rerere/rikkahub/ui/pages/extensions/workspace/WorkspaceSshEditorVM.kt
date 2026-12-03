@@ -14,7 +14,6 @@ import me.rerere.rikkahub.data.model.SshWorkspaceDraft
 import me.rerere.rikkahub.data.repository.WorkspaceRepository
 import me.rerere.workspace.ssh.SshAuthType
 import me.rerere.workspace.ssh.SshHostKey
-import me.rerere.workspace.ssh.SshHandshakeClosedException
 import me.rerere.workspace.ssh.SshHostKeyChangedException
 import me.rerere.workspace.ssh.SshProbeResult
 import me.rerere.workspace.ssh.SshUnknownHostKeyException
@@ -156,15 +155,6 @@ class WorkspaceSshEditorVM(
                     it.copy(
                         testing = false,
                         pendingHostKey = PendingHostKey(draft, e.hostKey, null, saveAfter, e.jumpHost),
-                    )
-                }
-            } catch (e: SshHandshakeClosedException) {
-                _state.update {
-                    it.copy(
-                        testing = false,
-                        probeResult = null,
-                        error = SshEditorError.HandshakeClosed(e.diagnostics),
-                        saveAnywayDraft = draft.takeIf { saveAfter },
                     )
                 }
             } catch (e: SshHostKeyChangedException) {
@@ -311,9 +301,6 @@ sealed interface SshEditorError {
     data class Resource(@StringRes val id: Int) : SshEditorError
 
     data class Message(val text: String) : SshEditorError
-
-    /** SSH 握手被服务器断开, [details] 是 JSch 的诊断日志 */
-    data class HandshakeClosed(val details: List<String>) : SshEditorError
 }
 
 /**

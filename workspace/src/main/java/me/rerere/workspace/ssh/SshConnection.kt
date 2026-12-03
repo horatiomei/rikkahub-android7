@@ -44,8 +44,6 @@ internal class SshConnection private constructor(
     private val session: Session,
     val hostKey: SshHostKey,
     private val channelTimeoutMillis: Int,
-    /** 本次连接实际使用的 kex 候选集(主选或降级), 连接池据此记住降级结果 */
-    val usedKex: String,
 ) : Closeable {
     private val sftpLock = ReentrantLock()
     private var sftpChannel: ChannelSftp? = null
@@ -215,18 +213,6 @@ internal class SshConnection private constructor(
 
     companion object {
         private const val CONNECT_TIMEOUT_MS = 15_000
-        // 默认收敛到成熟算法集: jsch 2.28 默认首选 mlkem768x25519-sha256(抗量子混合 KEX)与 curve25519,
-        // 两者都依赖 JCE 的 XDH/X25519(安卓 13+ 才提供), 新路径在部分 Android JCE 实现上有兼容性问题 ——
-        // 表现为服务器在握手阶段直接断开, 客户端只看到 "End of IO Stream Read"。这里显式指定候选,
-        // 不启用 ML-KEM; 若仍被断开, open() 会自动用 KEX_FALLBACK 再试一次。
-        internal const val KEX_PREFERRED =
-            "curve25519-sha256,curve25519-sha256@libssh.org,ecdh-sha2-nistp256,ecdh-sha2-nistp384,ecdh-sha2-nistp521,diffie-hellman-group14-sha256,diffie-hellman-group-exchange-sha256"
-        // 最保守集合: 只用 ECDH/DH, 不依赖 XDH, 兜底各版本 Android JCE 的差异
-        internal const val KEX_FALLBACK =
-            "ecdh-sha2-nistp256,ecdh-sha2-nistp384,diffie-hellman-group14-sha256,diffie-hellman-group-exchange-sha256"
-        // 服务器在握手阶段断开连接的典型报错, 见 SshHandshakeClosedException
-        private val HANDSHAKE_CLOSED_MARKERS =
-            listOf("End of IO Stream Read", "connection is closed by foreign host", "Algorithm negotiation fail")
         const val DEFAULT_CHANNEL_TIMEOUT_MS = 15_000
         private const val KEEPALIVE_INTERVAL_MS = 15_000
         private const val KEEPALIVE_COUNT_MAX = 3
@@ -240,25 +226,7 @@ internal class SshConnection private constructor(
         // Channel.sendChannelOpen 失败时的异常信息, 此时 exec 请求还没发出
         private val CHANNEL_OPEN_FAILURE_MESSAGES = setOf("session is down", "channel is not opened.")
 
-        fun open(
-            config: SshConnectionConfig,
-            channelTimeoutMillis: Int = DEFAULT_CHANNEL_TIMEOUT_MS,
-            kexOverride: String? = null,
-        ): SshConnection {
-            // 握手被服务器断开时, 换最保守的算法集重试一次(跳板机会连同重建)
-            return try {
-                openWithKex(config, channelTimeoutMillis, kexOverride ?: KEX_PREFERRED)
-            } catch (e: SshHandshakeClosedException) {
-                if (kexOverride != null) throw e
-                openWithKex(config, channelTimeoutMillis, KEX_FALLBACK)
-            }
-        }
-
-        private fun openWithKex(
-            config: SshConnectionConfig,
-            channelTimeoutMillis: Int,
-            kex: String,
-        ): SshConnection {
+        fun open(config: SshConnectionConfig, channelTimeoutMillis: Int = DEFAULT_CHANNEL_TIMEOUT_MS): SshConnection {
             val target = SshEndpoint(
                 host = config.host,
                 port = config.port,
@@ -291,13 +259,13 @@ internal class SshConnection private constructor(
                 JumpHostProxy(connectSession(endpoint, jsch, proxy = null).session, KEEPALIVE_INTERVAL_MS.toLong())
             }
             val connected = try {
-                connectSession(target, targetJsch, proxy, kex)
+                connectSession(target, targetJsch, proxy)
             } catch (e: Exception) {
                 // 目标主机连接失败时 JSch 会关掉 proxy, 这里兜底, 保证跳板机的连接不会遗留
                 proxy?.close()
                 throw e
             }
-            return SshConnection(config, connected.session, connected.hostKey, channelTimeoutMillis, usedKex = kex)
+            return SshConnection(config, connected.session, connected.hostKey, channelTimeoutMillis)
         }
 
         private fun SshEndpoint.newJSch(): JSch {
@@ -326,15 +294,11 @@ internal class SshConnection private constructor(
         }
 
         /** 建立 SSH 会话并完成主机密钥校验和认证; [proxy] 不为空时经它连接 */
-        private fun connectSession(endpoint: SshEndpoint, jsch: JSch, proxy: Proxy?, kex: String): ConnectedSession {
+        private fun connectSession(endpoint: SshEndpoint, jsch: JSch, proxy: Proxy?): ConnectedSession {
             val hostKeys = TrustedHostKeyRepository(endpoint.hostKey, endpoint.jumpHost)
             val session = jsch.getSession(endpoint.username, endpoint.host, endpoint.port).apply {
                 setHostKeyRepository(hostKeys)
                 setConfig("StrictHostKeyChecking", "yes")
-                // 见 KEX_PREFERRED 的注释: 显式收敛 kex 候选; dhgex 上限压到 4096,
-                // 避免个别 Android JCE 对超大 DH 参数的兼容问题
-                setConfig("kex", kex)
-                setConfig("dhgex_max", "4096")
                 when (endpoint.authType) {
                     SshAuthType.PASSWORD -> {
                         setConfig("PreferredAuthentications", "password,keyboard-interactive")
@@ -352,14 +316,6 @@ internal class SshConnection private constructor(
                 session.connect(CONNECT_TIMEOUT_MS)
             } catch (e: JSchException) {
                 hostKeys.rejection?.let { throw it }
-                val message = e.message.orEmpty()
-                if (HANDSHAKE_CLOSED_MARKERS.any { message.contains(it, ignoreCase = true) }) {
-                    throw SshHandshakeClosedException(
-                        "SSH handshake with ${endpoint.label} was closed by the server: ${e.message}",
-                        e,
-                        SshDiagnostics.snapshot(),
-                    )
-                }
                 throw IOException("SSH connection to ${endpoint.label} failed: ${e.message}", e)
             }
             val hostKey = hostKeys.presented ?: run {
@@ -533,16 +489,6 @@ private class TunnelInputStream(private val readTimeoutMillis: Long) : InputStre
 
 /** 打开 channel 失败, 请求还没有发到服务器, 重连后重试是安全的 */
 internal class SshChannelOpenException(cause: Throwable) : IOException(cause.message, cause)
-
-/**
- * 握手阶段被服务器断开(EOF/算法协商失败), 通常与算法集有关, 换保守集合重试可能成功;
- * [diagnostics] 是 JSch 最近的协商日志, 供上层展示定位。
- */
-internal class SshHandshakeClosedException(
-    message: String,
-    cause: Throwable,
-    val diagnostics: List<String>,
-) : IOException(message, cause)
 
 // JSch 等服务器回应时会吞掉线程中断, 这类步骤放到这里的线程上执行, 见 awaitInterruptibly
 private val blockingSteps: ExecutorService = Executors.newCachedThreadPool { runnable ->

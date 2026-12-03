@@ -10,15 +10,12 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -256,11 +253,9 @@ fun WorkspaceSshEditorPage(id: String?) {
     }
 
     state.error?.let { error ->
-        val handshakeDetails = (error as? SshEditorError.HandshakeClosed)?.details.orEmpty()
         val message = when (error) {
             is SshEditorError.Resource -> stringResource(error.id)
             is SshEditorError.Message -> error.text
-            is SshEditorError.HandshakeClosed -> stringResource(R.string.workspace_ssh_handshake_closed)
         }
         AlertDialog(
             onDismissRequest = vm::dismissError,
@@ -272,30 +267,9 @@ fun WorkspaceSshEditorPage(id: String?) {
                     }
                 ) },
             text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(
-                        if (state.canSaveAnyway) {
-                            stringResource(R.string.workspace_ssh_editor_save_anyway_message, message)
-                        } else {
-                            message
-                        }
-                    )
-                    if (handshakeDetails.isNotEmpty()) {
-                        Text(
-                            stringResource(R.string.workspace_ssh_diagnostics_title),
-                            style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                        Text(
-                            handshakeDetails.joinToString("\n"),
-                            style = MaterialTheme.typography.bodySmall,
-                            fontFamily = FontFamily.Monospace,
-                            modifier = Modifier
-                                .heightIn(max = 200.dp)
-                                .verticalScroll(rememberScrollState()),
-                        )
-                    }
-                }
+                Text(
+                    if (state.canSaveAnyway) stringResource(R.string.workspace_ssh_editor_save_anyway_message, message) else message
+                )
             },
             confirmButton = {
                 if (state.canSaveAnyway) {
