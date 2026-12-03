@@ -23,6 +23,7 @@ import me.rerere.rikkahub.data.db.entity.WorkspaceEntity
 import me.rerere.rikkahub.data.repository.WorkspaceRepository
 import me.rerere.workspace.WorkspaceManager
 import me.rerere.workspace.WorkspaceMountUnavailableException
+import me.rerere.workspace.ssh.SshHandshakeClosedException
 import java.util.concurrent.atomic.AtomicLong
 
 /**
@@ -191,6 +192,8 @@ class WorkspaceTerminalSessionManager internal constructor(
                     R.string.workspace_terminal_mounts_unavailable,
                     error.targets.joinToString(),
                 )
+
+                is SshHandshakeClosedException -> appContext.getString(R.string.workspace_ssh_handshake_closed)
 
                 else -> error?.message ?: appContext.getString(R.string.workspace_terminal_start_failed)
             }

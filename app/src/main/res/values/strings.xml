@@ -1207,6 +1207,8 @@
   <string name="workspace_detail_downloading">Downloading %1$s%2$s</string>
   <string name="workspace_detail_extracting">Extracting %1$d items%2$s</string>
   <string name="workspace_detail_install_complete">Installation complete</string>
+  <string name="workspace_ssh_diagnostics_title">SSH diagnostics (recent events)</string>
+  <string name="workspace_ssh_handshake_closed">The server closed the connection during the SSH handshake. This usually means the SSH algorithm negotiation failed. A more conservative algorithm set was tried automatically. The diagnostics below show what was negotiated.</string>
   <string name="workspace_terminal_title">Terminal</string>
   <string name="workspace_terminal_title_with_name">%s · Terminal</string>
   <string name="workspace_terminal_not_installed">Please install Rootfs first</string>

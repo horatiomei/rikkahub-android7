@@ -24,6 +24,9 @@ class SshConnectionPool(
 ) : Closeable {
     private val connections = ConcurrentHashMap<String, PooledConnection>()
 
+    // 握手被断开后用保守算法集重试成功的工作区, 记住降级结果, 后续建连直接用
+    private val kexOverrides = ConcurrentHashMap<String, String>()
+
     // 按工作区串行化建连; 可中断地等待, 前一个建连卡住时被取消的调用方能及时返回
     private val locks = ConcurrentHashMap<String, ReentrantLock>()
 
@@ -65,6 +68,7 @@ class SshConnectionPool(
             connections.values.toList().also { connections.clear() }
         }
         sweeper.shutdownNow()
+        kexOverrides.clear()
         remaining.forEach { it.connection.close() }
     }
 
@@ -145,10 +149,17 @@ class SshConnectionPool(
                 existing.connection.close()
             }
             // 被取消时放弃等待, 之后建好的连接直接关掉
+            val kexOverride = kexOverrides[id]
             val connection = awaitInterruptibly(
-                step = { SshConnection.open(config, channelTimeoutMillis) },
+                step = { SshConnection.open(config, channelTimeoutMillis, kexOverride) },
                 onAbandoned = { it.close() },
             )
+            // 降级成功的工作区记住保守算法集, 主选成功的清掉, 服务器更新后还有机会回到主选
+            if (connection.usedKex == SshConnection.KEX_FALLBACK) {
+                kexOverrides[id] = SshConnection.KEX_FALLBACK
+            } else {
+                kexOverrides.remove(id)
+            }
             val pooled = PooledConnection(connection).also { it.retain() }
             synchronized(lifecycleLock) {
                 if (!closed) {
