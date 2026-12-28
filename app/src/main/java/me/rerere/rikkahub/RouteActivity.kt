@@ -28,6 +28,7 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.LaunchedEffect
@@ -294,22 +295,30 @@ class RouteActivity : ComponentActivity() {
         }
         val migrationState by DatabaseMigrationTracker.state.collectAsStateWithLifecycle()
 
-        val placeholderStartScreen = Screen.Chat(Uuid.random().toString())
-        val backStack = rememberNavBackStack(placeholderStartScreen)
+        val placeholderStartScreen = remember { Screen.Chat(Uuid.random().toString()) }
 
         // 等待 Settings 加载完成后，若助手开启「启动时打开上一次对话」且有该助手的历史会话，
-        // 则替换返回栈中的占位会话为上次会话，实现启动直接恢复。
-        LaunchedEffect(settings) {
-            if (settings.init) return@LaunchedEffect
-            val assistantId = settings.assistantId
-            val assistant = settings.assistants.find { it.id == assistantId } ?: Assistant()
-            if (assistant.restoreLastConversation) {
-                val lastId = readStringPreference("last_conversation_id_${assistantId}", null)
-                if (lastId != null) {
-                    backStack.clear()
-                    backStack.add(Screen.Chat(id = lastId))
+        // 则直接以该会话作为启动屏幕，记住NavBackStack随 key 变化重新创建，触发 NavDisplay 重组。
+        val startScreen by derivedStateOf {
+            if (settings.init) {
+                placeholderStartScreen
+            } else {
+                val assistantId = settings.assistantId
+                val assistant = settings.assistants.find { it.id == assistantId } ?: Assistant()
+                if (assistant.restoreLastConversation) {
+                    val lastId = readStringPreference("last_conversation_id_${assistantId}", null)
+                    if (lastId != null) {
+                        Screen.Chat(id = lastId)
+                    } else {
+                        placeholderStartScreen
+                    }
+                } else {
+                    placeholderStartScreen
                 }
             }
+        }
+        val backStack = remember(key = startScreen) {
+            rememberNavBackStack(startScreen)
         }
         SideEffect {
             navStack = backStack
