@@ -135,8 +135,8 @@ class ChatVM(
         // 初始化对话，之后恢复并持续保存输入草稿
         launchDraftSync()
 
-        // 记住对话ID, 方便下次启动恢复
-        context.writeStringPreference("lastConversationId", _conversationId.toString())
+        // 记住对话ID, 方便下次启动恢复（按助手分开存储）
+        context.writeStringPreference("last_conversation_id_${conversation.value.assistantId}", _conversationId.toString())
     }
 
     override fun onCleared() {
@@ -206,7 +206,7 @@ class ChatVM(
         val reachable = chatService.isConversationPersisted(_conversationId) ||
             (
                 !context.readBooleanPreference("create_new_conversation_on_start", true) &&
-                    context.readStringPreference("lastConversationId") == _conversationId.toString()
+                    context.readStringPreference("last_conversation_id_${conversation.value.assistantId}") == _conversationId.toString()
                 )
         appScope.launch {
             if (reachable) {

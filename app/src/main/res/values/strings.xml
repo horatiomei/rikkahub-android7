@@ -41,6 +41,8 @@
   <string name="assistant_page_add_header">Add Header</string>
   <string name="assistant_page_allow_conversation_system_prompt">Per-Conversation System Prompt</string>
   <string name="assistant_page_allow_conversation_system_prompt_desc">Allow each conversation to override the assistant\'s system prompt</string>
+  <string name="assistant_page_restore_last_conversation">Reopen last conversation on launch</string>
+  <string name="assistant_page_restore_last_conversation_desc">Automatically restore the most recent conversation when the assistant starts</string>
   <string name="assistant_page_available_variables">"Available variables: "</string>
   <string name="assistant_page_background_opacity">Background Opacity</string>
   <string name="assistant_page_background_opacity_desc">Adjust chat background image visibility</string>

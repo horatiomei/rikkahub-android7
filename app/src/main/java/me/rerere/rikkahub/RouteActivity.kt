@@ -61,6 +61,7 @@ import me.rerere.ui.toast.rememberToasterState
 import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
 import me.rerere.rikkahub.data.datastore.SettingsStore
+import me.rerere.rikkahub.data.model.Assistant
 import me.rerere.rikkahub.data.db.DatabaseMigrationTracker
 import me.rerere.rikkahub.data.db.MigrationState
 import me.rerere.rikkahub.data.event.AppEvent
@@ -296,10 +297,16 @@ class RouteActivity : ComponentActivity() {
             id = if (readBooleanPreference("create_new_conversation_on_start", true)) {
                 Uuid.random().toString()
             } else {
-                readStringPreference(
-                    "lastConversationId",
+                val assistantId = settings.assistantId
+                val assistant = settings.assistants.find { it.id == assistantId } ?: Assistant()
+                if (assistant.restoreLastConversation) {
+                    readStringPreference(
+                        "last_conversation_id_${assistantId}",
+                        Uuid.random().toString()
+                    ) ?: Uuid.random().toString()
+                } else {
                     Uuid.random().toString()
-                ) ?: Uuid.random().toString()
+                }
             }
         )
 

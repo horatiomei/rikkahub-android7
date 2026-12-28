@@ -214,6 +214,18 @@ internal fun AssistantBasicContent(
                 supportingContent = { Text(stringResource(R.string.assistant_page_use_assistant_avatar_desc)) },
                 headlineContent = { Text(stringResource(R.string.assistant_page_use_assistant_avatar)) },
             )
+            switchItem(
+                checked = assistant.restoreLastConversation,
+                onCheckedChange = {
+                    onUpdate(
+                        assistant.copy(
+                            restoreLastConversation = it
+                        )
+                    )
+                },
+                supportingContent = { Text(stringResource(R.string.assistant_page_restore_last_conversation_desc)) },
+                headlineContent = { Text(stringResource(R.string.assistant_page_restore_last_conversation)) },
+            )
         }
 
         CardGroup {
