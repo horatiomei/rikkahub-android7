@@ -294,7 +294,7 @@ class RouteActivity : ComponentActivity() {
         }
         val migrationState by DatabaseMigrationTracker.state.collectAsStateWithLifecycle()
 
-        val backStack = remember { mutableStateListOf<NavKey>(placeholderStartScreen) }
+        val backStack = remember { mutableStateListOf<NavKey>().also { it.add(placeholderStartScreen) } }
 
         // 等待 Settings 加载完成后，若助手开启「启动时打开上一次对话」且有该助手的历史会话，
         // 则替换返回栈中的占位会话为上次会话，实现启动直接恢复。
