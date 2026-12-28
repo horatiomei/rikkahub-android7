@@ -294,19 +294,19 @@ class RouteActivity : ComponentActivity() {
         }
         val migrationState by DatabaseMigrationTracker.state.collectAsStateWithLifecycle()
 
-        val placeholderStartScreen = remember { Screen.Chat(Uuid.random().toString()) }
-        val backStack = rememberNavBackStack(placeholderStartScreen)
+        val backStack = remember { mutableStateListOf<NavKey>(placeholderStartScreen) }
 
         // 等待 Settings 加载完成后，若助手开启「启动时打开上一次对话」且有该助手的历史会话，
-        // 则把初始的随机会话替换为上次会话，实现启动直接恢复。
+        // 则替换返回栈中的占位会话为上次会话，实现启动直接恢复。
         LaunchedEffect(settings) {
             if (settings.init) return@LaunchedEffect
             val assistantId = settings.assistantId
             val assistant = settings.assistants.find { it.id == assistantId } ?: Assistant()
             if (assistant.restoreLastConversation) {
                 val lastId = readStringPreference("last_conversation_id_${assistantId}", null)
-                if (lastId != null && backStack.size == 1) {
-                    backStack[0] = Screen.Chat(id = lastId)
+                if (lastId != null) {
+                    backStack.clear()
+                    backStack.add(Screen.Chat(id = lastId))
                 }
             }
         }
