@@ -293,22 +293,18 @@ class RouteActivity : ComponentActivity() {
         }
         val migrationState by DatabaseMigrationTracker.state.collectAsStateWithLifecycle()
 
-        val startScreen = Screen.Chat(
-            id = if (readBooleanPreference("create_new_conversation_on_start", true)) {
-                Uuid.random().toString()
-            } else {
-                val assistantId = settings.assistantId
-                val assistant = settings.assistants.find { it.id == assistantId } ?: Assistant()
-                if (assistant.restoreLastConversation) {
-                    readStringPreference(
-                        "last_conversation_id_${assistantId}",
-                        Uuid.random().toString()
-                    ) ?: Uuid.random().toString()
-                } else {
-                    Uuid.random().toString()
-                }
-            }
-        )
+        val assistantId = settings.assistantId
+        val assistant = settings.assistants.find { it.id == assistantId } ?: Assistant()
+        val startScreenId = if (assistant.restoreLastConversation) {
+            // 助手级优先：开启恢复且有该助手的历史会话，则直接打开
+            readStringPreference("last_conversation_id_${assistantId}", null) ?: Uuid.random().toString()
+        } else if (readBooleanPreference("create_new_conversation_on_start", true)) {
+            // 助手未开启恢复：按全局设置决定是否强制新建
+            Uuid.random().toString()
+        } else {
+            readStringPreference("lastConversationId", Uuid.random().toString()) ?: Uuid.random().toString()
+        }
+        val startScreen = Screen.Chat(id = startScreenId)
 
         val backStack = rememberNavBackStack(startScreen)
         SideEffect {
