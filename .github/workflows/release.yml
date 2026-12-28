@@ -123,3 +123,16 @@ jobs:
           name: rikkahub-api24-v${{ github.run_number }}
           path: dist/rikkahub-api24-v${{ github.run_number }}.apk
           if-no-files-found: error
+
+      - name: Create GitHub Release and upload APK asset
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v-api24-${{ github.run_number }}
+          release_name: rikkahub-api24-v${{ github.run_number }}
+          body: |
+            rikkahub-api24 v${{ github.run_number }}
+            - minSdk 24, fixed signing (compatible with v11+)
+            - About page: 3.3.4-api24 (v${{ github.run_number }})
+          files: dist/rikkahub-api24-v${{ github.run_number }}.apk
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
