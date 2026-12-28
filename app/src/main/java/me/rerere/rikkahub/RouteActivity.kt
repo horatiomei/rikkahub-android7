@@ -29,11 +29,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.MutableState
-import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -299,21 +296,25 @@ class RouteActivity : ComponentActivity() {
         val placeholderStartScreen = remember { Screen.Chat(Uuid.random().toString()) }
 
         // 等待 Settings 加载完成后再决定启动屏幕，避免 dummy 设置导致恢复逻辑失效
-        var startScreen by remember { mutableStateOf<Screen?>(null) }
-        LaunchedEffect(settings) {
-            if (settings.init) return@LaunchedEffect
-            val assistantId = settings.assistantId
-            val assistant = settings.assistants.find { it.id == assistantId } ?: Assistant()
-            val screenId = if (assistant.restoreLastConversation) {
-                // 助手级优先：开启恢复且有该助手的历史会话，则直接打开
-                readStringPreference("last_conversation_id_${assistantId}", null) ?: Uuid.random().toString()
-            } else if (readBooleanPreference("create_new_conversation_on_start", true)) {
-                // 助手未开启恢复：按全局设置决定是否强制新建
-                Uuid.random().toString()
-            } else {
-                readStringPreference("lastConversationId", Uuid.random().toString()) ?: Uuid.random().toString()
+        val startScreen by remember(settings) {
+            derivedStateOf {
+                if (settings.init) {
+                    null
+                } else {
+                    val assistantId = settings.assistantId
+                    val assistant = settings.assistants.find { it.id == assistantId } ?: Assistant()
+                    val screenId = if (assistant.restoreLastConversation) {
+                        // 助手级优先：开启恢复且有该助手的历史会话，则直接打开
+                        readStringPreference("last_conversation_id_${assistantId}", null) ?: Uuid.random().toString()
+                    } else if (readBooleanPreference("create_new_conversation_on_start", true)) {
+                        // 助手未开启恢复：按全局设置决定是否强制新建
+                        Uuid.random().toString()
+                    } else {
+                        readStringPreference("lastConversationId", Uuid.random().toString()) ?: Uuid.random().toString()
+                    }
+                    Screen.Chat(id = screenId)
+                }
             }
-            startScreen = Screen.Chat(id = screenId)
         }
 
         val effectiveStartScreen = startScreen ?: placeholderStartScreen
