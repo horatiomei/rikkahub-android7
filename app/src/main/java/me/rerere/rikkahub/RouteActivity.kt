@@ -317,7 +317,7 @@ class RouteActivity : ComponentActivity() {
                 }
             }
         }
-        val backStack = remember(key = startScreen) {
+        val backStack = remember(startScreen) {
             rememberNavBackStack(startScreen)
         }
         SideEffect {
