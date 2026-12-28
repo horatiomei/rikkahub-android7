@@ -29,7 +29,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
@@ -296,31 +295,21 @@ class RouteActivity : ComponentActivity() {
         val migrationState by DatabaseMigrationTracker.state.collectAsStateWithLifecycle()
 
         val placeholderStartScreen = remember { Screen.Chat(Uuid.random().toString()) }
+        val backStack = rememberNavBackStack(placeholderStartScreen)
 
-        // 等待 Settings 加载完成后再决定启动屏幕，避免 dummy 设置导致恢复逻辑失效
-        val startScreen by remember(settings) {
-            derivedStateOf {
-                if (settings.init) {
-                    null
-                } else {
-                    val assistantId = settings.assistantId
-                    val assistant = settings.assistants.find { it.id == assistantId } ?: Assistant()
-                    val screenId = if (assistant.restoreLastConversation) {
-                        // 助手级优先：开启恢复且有该助手的历史会话，则直接打开
-                        readStringPreference("last_conversation_id_${assistantId}", null) ?: Uuid.random().toString()
-                    } else if (readBooleanPreference("create_new_conversation_on_start", true)) {
-                        // 助手未开启恢复：按全局设置决定是否强制新建
-                        Uuid.random().toString()
-                    } else {
-                        readStringPreference("lastConversationId", Uuid.random().toString()) ?: Uuid.random().toString()
-                    }
-                    Screen.Chat(id = screenId)
+        // 等待 Settings 加载完成后，若助手开启「启动时打开上一次对话」且有该助手的历史会话，
+        // 则把初始的随机会话替换为上次会话，实现启动直接恢复。
+        LaunchedEffect(settings) {
+            if (settings.init) return@LaunchedEffect
+            val assistantId = settings.assistantId
+            val assistant = settings.assistants.find { it.id == assistantId } ?: Assistant()
+            if (assistant.restoreLastConversation) {
+                val lastId = readStringPreference("last_conversation_id_${assistantId}", null)
+                if (lastId != null && backStack.size == 1) {
+                    backStack[0] = Screen.Chat(id = lastId)
                 }
             }
         }
-
-        val effectiveStartScreen = startScreen ?: placeholderStartScreen
-        val backStack = rememberNavBackStack(effectiveStartScreen)
         SideEffect {
             navStack = backStack
             while (pendingIntents.isNotEmpty()) {
