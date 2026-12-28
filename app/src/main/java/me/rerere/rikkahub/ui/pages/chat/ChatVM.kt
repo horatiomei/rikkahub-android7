@@ -135,8 +135,13 @@ class ChatVM(
         // 初始化对话，之后恢复并持续保存输入草稿
         launchDraftSync()
 
-        // 记住对话ID, 方便下次启动恢复（按助手分开存储）
-        context.writeStringPreference("last_conversation_id_${conversation.value.assistantId}", _conversationId.toString())
+        // 记住对话ID, 方便下次启动恢复（按助手分开存储）。
+        // 等 conversation 真正加载出正确的 assistantId 再写入，避免初始值写错 key。
+        viewModelScope.launch {
+            conversation.first { it.id == _conversationId }.let { conv ->
+                context.writeStringPreference("last_conversation_id_${conv.assistantId}", _conversationId.toString())
+            }
+        }
     }
 
     override fun onCleared() {

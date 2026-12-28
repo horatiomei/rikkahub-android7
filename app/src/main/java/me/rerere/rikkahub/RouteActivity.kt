@@ -293,20 +293,28 @@ class RouteActivity : ComponentActivity() {
         }
         val migrationState by DatabaseMigrationTracker.state.collectAsStateWithLifecycle()
 
-        val assistantId = settings.assistantId
-        val assistant = settings.assistants.find { it.id == assistantId } ?: Assistant()
-        val startScreenId = if (assistant.restoreLastConversation) {
-            // 助手级优先：开启恢复且有该助手的历史会话，则直接打开
-            readStringPreference("last_conversation_id_${assistantId}", null) ?: Uuid.random().toString()
-        } else if (readBooleanPreference("create_new_conversation_on_start", true)) {
-            // 助手未开启恢复：按全局设置决定是否强制新建
-            Uuid.random().toString()
-        } else {
-            readStringPreference("lastConversationId", Uuid.random().toString()) ?: Uuid.random().toString()
-        }
-        val startScreen = Screen.Chat(id = startScreenId)
+        val placeholderStartScreen = remember { Screen.Chat(Uuid.random().toString()) }
 
-        val backStack = rememberNavBackStack(startScreen)
+        // 等待 Settings 加载完成后再决定启动屏幕，避免 dummy 设置导致恢复逻辑失效
+        var startScreen by remember { mutableStateOf<Screen?>(null) }
+        LaunchedEffect(settings) {
+            if (settings.init) return@LaunchedEffect
+            val assistantId = settings.assistantId
+            val assistant = settings.assistants.find { it.id == assistantId } ?: Assistant()
+            val screenId = if (assistant.restoreLastConversation) {
+                // 助手级优先：开启恢复且有该助手的历史会话，则直接打开
+                readStringPreference("last_conversation_id_${assistantId}", null) ?: Uuid.random().toString()
+            } else if (readBooleanPreference("create_new_conversation_on_start", true)) {
+                // 助手未开启恢复：按全局设置决定是否强制新建
+                Uuid.random().toString()
+            } else {
+                readStringPreference("lastConversationId", Uuid.random().toString()) ?: Uuid.random().toString()
+            }
+            startScreen = Screen.Chat(id = screenId)
+        }
+
+        val effectiveStartScreen = startScreen ?: placeholderStartScreen
+        val backStack = rememberNavBackStack(effectiveStartScreen)
         SideEffect {
             navStack = backStack
             while (pendingIntents.isNotEmpty()) {
