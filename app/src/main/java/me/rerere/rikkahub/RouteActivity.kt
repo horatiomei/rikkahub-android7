@@ -32,7 +32,6 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
-import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -295,8 +294,8 @@ class RouteActivity : ComponentActivity() {
         }
         val migrationState by DatabaseMigrationTracker.state.collectAsStateWithLifecycle()
 
-        val placeholderStartScreen = remember { Screen.Chat(Uuid.random().toString()) }
-        val backStack = remember { mutableStateListOf<NavKey>().also { it.add(placeholderStartScreen) } }
+        val placeholderStartScreen = Screen.Chat(Uuid.random().toString())
+        val backStack = rememberNavBackStack(placeholderStartScreen)
 
         // 等待 Settings 加载完成后，若助手开启「启动时打开上一次对话」且有该助手的历史会话，
         // 则替换返回栈中的占位会话为上次会话，实现启动直接恢复。
