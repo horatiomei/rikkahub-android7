@@ -33,7 +33,6 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
-import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -320,15 +319,13 @@ class RouteActivity : ComponentActivity() {
                 }
             }
         }
-        // 使用 mutableStateListOf：修改它会触发 Compose 重组，NavDisplay 会重新组合。
-        // LaunchedEffect(startScreen) 会在 startScreen 变化时触发（包括运行时切换助手
-        // 导致 assistantId 变化），然后清空 backStack 并加载该助手的最后一次对话。
-        val backStack: MutableList<NavKey> = remember { mutableStateListOf<NavKey>().also { it.add(placeholderStartScreen) } }
-
-        LaunchedEffect(startScreen) {
-            if (!settings.init) {
-                backStack.clear()
-                backStack.add(startScreen)
+        // 使用 derivedStateOf 计算整个 backStack 列表。当 startScreen 变化时（启动时
+        // Settings 加载完成，或运行时切换助手导致 assistantId 变化），会产生新的列表
+        // 实例，NavDisplay 会重新组合，从而实现启动恢复和运行时切换助手时加载该助手
+        // 的最后一次对话。
+        val backStack by remember {
+            derivedStateOf {
+                mutableStateListOf<NavKey>().also { it.add(startScreen) }
             }
         }
         SideEffect {
