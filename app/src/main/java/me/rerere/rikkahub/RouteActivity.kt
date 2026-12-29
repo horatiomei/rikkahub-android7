@@ -300,21 +300,23 @@ class RouteActivity : ComponentActivity() {
 
         // 等待 Settings 加载完成后，若助手开启「启动时打开上一次对话」且有该助手的历史会话，
         // 则直接以该会话作为启动屏幕，记住NavBackStack随 key 变化重新创建，触发 NavDisplay 重组。
-        val startScreen by derivedStateOf {
-            if (settings.init) {
-                placeholderStartScreen
-            } else {
-                val assistantId = settings.assistantId
-                val assistant = settings.assistants.find { it.id == assistantId } ?: Assistant()
-                if (assistant.restoreLastConversation) {
-                    val lastId = readStringPreference("last_conversation_id_${assistantId}", null)
-                    if (lastId != null) {
-                        Screen.Chat(id = lastId)
+        val startScreen by remember {
+            derivedStateOf {
+                if (settings.init) {
+                    placeholderStartScreen
+                } else {
+                    val assistantId = settings.assistantId
+                    val assistant = settings.assistants.find { it.id == assistantId } ?: Assistant()
+                    if (assistant.restoreLastConversation) {
+                        val lastId = readStringPreference("last_conversation_id_${assistantId}", null)
+                        if (lastId != null) {
+                            Screen.Chat(id = lastId)
+                        } else {
+                            placeholderStartScreen
+                        }
                     } else {
                         placeholderStartScreen
                     }
-                } else {
-                    placeholderStartScreen
                 }
             }
         }
